@@ -220,6 +220,9 @@ impl AuthKeys {
                 subject,
             } = claims;
 
+            // The audit log names the caller by `subject`, or by the standard `sub` without it.
+            let subject = subject.or_else(|| sub.clone());
+
             if let Some(value_exists) = value_exists {
                 // Route the stateful existence check with the caller's routing token
                 // (the same header used for their reads) so it lands on the same replica
@@ -539,6 +542,26 @@ mod tests {
         cfg.jwt_secret = jwt_secret.map(String::from);
         cfg.alt_jwt_secret = alt_jwt_secret.map(String::from);
         (AuthKeys::try_create(&cfg, toc).unwrap(), dir)
+    }
+
+    #[test]
+    fn jwt_audit_subject_falls_back_to_sub() {
+        let (keys, _dir) = jwt_keys("secret", None);
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+
+        for (claims, expected) in [
+            (json!({ "sub": "alice" }), "alice"),
+            (json!({ "subject": "bob" }), "bob"),
+            (json!({ "sub": "alice", "subject": "bob" }), "bob"),
+        ] {
+            let token = sign_jwt(claims, "secret");
+            let (.., subject) = runtime
+                .block_on(
+                    keys.validate_request(|name| (name == "api-key").then_some(token.as_str())),
+                )
+                .unwrap();
+            assert_eq!(subject.as_deref(), Some(expected));
+        }
     }
 
     #[test]

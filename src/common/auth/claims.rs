@@ -26,6 +26,7 @@ pub struct Claims {
     pub value_exists: Option<ValueExists>,
 
     /// An arbitrary subject string provided by the client, used for audit logging.
+    /// Without it the audit log uses `sub`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
 }
