@@ -126,7 +126,7 @@ impl LocalShard {
                         .params
                         .get_distance(req.query.get_vector_name())
                 })
-                .collect::<Vec<_>>();
+                .collect::<CollectionResult<Vec<_>>>()?;
 
             (
                 query_context,
@@ -161,7 +161,6 @@ impl LocalShard {
             .zip(core_request.searches.iter())
             .zip(distances)
             .map(|((vector_res, req), distance)| {
-                let distance = distance.unwrap();
                 let processed_res = vector_res.into_iter().map(|mut scored_point| {
                     match req.query {
                         QueryEnum::Nearest(_) => {
